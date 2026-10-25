@@ -16,7 +16,7 @@ public static class WinSpatialDatasetExporter
         var directory = Path.GetFullPath(output);
         if (Directory.Exists(directory) || File.Exists(directory))
             throw new IOException("Spatial output must be a new directory: " + directory);
-        var paths = WinDatasetExporter.ResolveDemoPaths(input);
+        var paths = DemoInputFiles.Resolve(input);
         var baseDirectory = Path.Combine(directory, "base");
         Directory.CreateDirectory(baseDirectory);
         var reports = new List<object>();

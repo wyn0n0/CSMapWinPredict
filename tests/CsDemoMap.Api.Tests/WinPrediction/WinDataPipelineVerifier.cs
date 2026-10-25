@@ -5,7 +5,7 @@ namespace CsDemoMap.Api.Tests;
 
 internal static class WinDataPipelineVerifier
 {
-    public static async Task<int> VerifyAsync(CancellationToken cancellationToken)
+    public static Task<int> VerifyAsync(CancellationToken cancellationToken)
     {
         var checks = 0;
 
@@ -62,35 +62,8 @@ internal static class WinDataPipelineVerifier
         Check(JsonSerializer.Serialize(features) == JsonSerializer.Serialize(changedFeatures),
             "changing future state changed as-of features");
 
-        using var writer = new StringWriter();
-        var rowCount = await WinDatasetExporter.WriteTimelineAsync(
-            timeline,
-            "match-test",
-            writer,
-            cancellationToken);
-        var lines = writer.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        Check(rowCount == 3 && lines.Length == 3, "live round was not sampled once per second");
-
-        var weights = new List<double>();
-        foreach (var line in lines)
-        {
-            using var document = JsonDocument.Parse(line);
-            var root = document.RootElement;
-            Check(root.GetProperty("schemaVersion").GetInt32() == WinDatasetExporter.DatasetSchemaVersion,
-                "dataset schema version was not written");
-            Check(root.GetProperty("labelTWin").GetInt32() == 1, "T winner did not produce label 1");
-            Check(root.GetProperty("tick").GetInt32() < timeline.RoundResults[0].EndTick,
-                "round-end frame was exported");
-            weights.Add(root.GetProperty("sampleWeight").GetDouble());
-            Check(!line.Contains("playerId", StringComparison.OrdinalIgnoreCase),
-                "player identifiers were exported");
-            Check(!line.Contains("carrierId", StringComparison.OrdinalIgnoreCase),
-                "bomb carrier identifiers were exported");
-        }
-        Check(Math.Abs(weights.Sum() - 1d) < 0.000_001, "sample weights do not sum to one");
-
         Console.WriteLine($"API data-pipeline checks passed: {checks}");
-        return checks;
+        return Task.FromResult(checks);
 
         void Check(bool condition, string message)
         {

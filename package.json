@@ -30,7 +30,7 @@
     "test:situation:stage6:integration": "node tools/run-tests.mjs situation:stage6:integration",
     "test:situation:stage6": "node tools/run-tests.mjs situation:stage6",
     "test:audit": "python -m unittest tools.test_audit_win_v4",
-    "test:train": "python -m unittest tools.test_train_win_baseline",
+    "test:train": "python -m unittest tools.test_train_win_baseline_v4",
     "test:train:v4": "python -m unittest tools.test_train_win_baseline_v4",
     "test:train:m4": "python -m unittest tools.test_train_win_experiments",
     "test:inference": "python -m unittest tools.test_win_inference_service",

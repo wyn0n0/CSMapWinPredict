@@ -1,16 +1,5 @@
 namespace CsDemoMap.Api.Models;
 
-public sealed record WinTrainingRow(
-    int SchemaVersion,
-    string MatchId,
-    string MapName,
-    int RoundNumber,
-    int Tick,
-    double TimeSeconds,
-    WinFeatureSnapshot Features,
-    int LabelTWin,
-    double SampleWeight);
-
 public sealed record WinFeatureSnapshot(
     string Phase,
     double ElapsedSeconds,
@@ -131,9 +120,3 @@ public sealed record ZoneFeatureSnapshot(
     int CTAlive,
     int TTotal,
     int CTTotal);
-
-public sealed record WinDatasetExportSummary(
-    string OutputPath,
-    int DemoCount,
-    int RoundCount,
-    int RowCount);

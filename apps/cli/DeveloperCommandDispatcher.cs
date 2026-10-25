@@ -170,12 +170,6 @@ internal static class DeveloperCommandDispatcher
             return 0;
         }
 
-        if (args is ["--export-win-data", var inputPath, var outputPath])
-        {
-            await ExportWinDataAsync(inputPath, outputPath, cancellationToken);
-            return 0;
-        }
-
         if (args is ["--export-win-spatial", var spatialInput, var spatialOutput, var supportRadius, var siteRadius])
         {
             await WinSpatialDatasetExporter.ExportAsync(spatialInput, spatialOutput,
@@ -411,19 +405,6 @@ internal static class DeveloperCommandDispatcher
                 .ToDictionary(group => group.Key, group => group.Count())
         };
 
-        Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions
-        {
-            WriteIndented = true
-        }));
-    }
-
-    private static async Task ExportWinDataAsync(
-        string inputPath,
-        string outputPath,
-        CancellationToken cancellationToken)
-    {
-        var exporter = new WinDatasetExporter(new DemoParserService());
-        var summary = await exporter.ExportAsync(inputPath, outputPath, cancellationToken);
         Console.WriteLine(JsonSerializer.Serialize(summary, new JsonSerializerOptions
         {
             WriteIndented = true

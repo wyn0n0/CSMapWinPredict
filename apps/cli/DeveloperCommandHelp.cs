@@ -10,7 +10,6 @@ internal static class DeveloperCommandHelp
         Demo and win data:
           --inspect-demo <demo.dem>
           --trace-roster <demo.dem> <from-tick> <to-tick>
-          --export-win-data <demo-directory> <new-output>
           --export-win-data-v4 <demo-directory> <new-output>
           --export-win-spatial <demo-or-directory> <new-output> <support-radius> <site-radius>
             Experimental win-spatial-v1 companion; radii in world units, selected on train/dev only.

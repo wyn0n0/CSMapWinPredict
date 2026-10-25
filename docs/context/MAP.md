@@ -1,5 +1,7 @@
 # 路径与版本地图
 
+> 2026-10-25：已退役的 v3 胜率与阶段性实验入口移入[归档](../../archive/2026-10-25-superseded/README.md)，当前构建、命令与测试只保留采用方案。
+
 > 胜率复盘链路：`DemoParserService.WinEventStates` → `WinEventSampleBuilder` → `WinReviewBuilder` → `win-review.json.br` → `/api/demos/{id}/win-review` → `WinReviewChart.vue`。独立残局完整模块仅在 `codex/endgame-model`。
 
 ## 独立残局模块分支边界（2026-10-18）
@@ -16,7 +18,7 @@
 | .NET API | `apps/api/` | HTTP 宿主和产品功能；`Program.cs` 只负责配置、依赖注入与路由 |
 | .NET CLI | `apps/cli/` | Demo 检查、数据导出、sidecar 补建、校准和验收工作流 |
 | .NET 验证 | `tests/CsDemoMap.Api.Tests/` | 合成门禁、集成验证和真实 Demo 前缀检查 |
-| Python 工具 | `tools/` | v3/v4 审计、训练和模型推理进程 |
+| Python 工具 | `tools/` | v4 审计、训练和模型推理进程 |
 
 API 通过 `InternalsVisibleTo` 只向 CLI 和验证程序集开放必要的内部工作流。验证程序集不被 API 引用；产品工作流也不再调用 Verifier。
 
@@ -27,7 +29,7 @@ API 通过 `InternalsVisibleTo` 只向 CLI 和验证程序集开放必要的内�
 | Replay | `apps/api/Features/Replay/` | `DemoParserService`、`DemoImportService`、`DemoWindowSliceBuilder`、回放契约 |
 | Semantics | `apps/api/Features/Semantics/` | `DemoSemanticCollector`、`RoundStateTracker`、`RoundClockResolver`、`RoundRosterTracker`、共享 `RoundSampleEligibility` |
 | Maps | `apps/api/Features/Maps/` | `MapFeatureGeometry`；当前仅有 Mirage 模型几何 |
-| WinPrediction | `apps/api/Features/WinPrediction/` | as-of 特征、v3/v4 导出、Python 客户端和时间线预测 |
+| WinPrediction | `apps/api/Features/WinPrediction/` | as-of 特征、v4 导出、Python 客户端和时间线预测 |
 | Situation/Contracts | `apps/api/Features/Situation/Contracts/` | 四套 v1 契约、规范化 JSON、跨字段验证和模型白名单 |
 | Situation/Scenes | `apps/api/Features/Situation/Scenes/` | Timeline/窗口适配、场景构建、缓存并发和诊断 |
 | Situation/Analysis | `apps/api/Features/Situation/Analysis/` | 冻结规则、Facts、evidence 和模板 Narrative |

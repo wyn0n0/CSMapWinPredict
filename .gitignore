@@ -35,3 +35,6 @@ __pycache__/
 
 # Disposable build outputs; historical bin/obj evidence stays in place.
 /.artifacts/
+
+# Archived model weights and private training metadata remain local.
+/archive/**/local-models/

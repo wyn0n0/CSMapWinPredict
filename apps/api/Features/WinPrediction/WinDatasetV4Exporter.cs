@@ -14,7 +14,7 @@ public static class WinDatasetV4Exporter
         var directory = Path.GetFullPath(output);
         if (Directory.Exists(directory) || File.Exists(directory))
             throw new IOException("v4 output must be a new directory: " + directory);
-        var paths = WinDatasetExporter.ResolveDemoPaths(input);
+        var paths = DemoInputFiles.Resolve(input);
         Directory.CreateDirectory(directory);
         var reports = new List<object>();
         // CreateNew and a completion manifest make interrupted exports identifiable.

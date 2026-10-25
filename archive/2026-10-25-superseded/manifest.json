@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "files": [
+    {
+      "source": "tools/train_win_baseline.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/train_win_baseline.py",
+      "action": "move",
+      "group": "win-v3",
+      "sha256": "645af4e67c33a27bea6f85c47093572a3a2fbf3aa007fd0b574aef40c2008a9b",
+      "bytes": 30479
+    },
+    {
+      "source": "tools/test_train_win_baseline.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/test_train_win_baseline.py",
+      "action": "move",
+      "group": "win-v3",
+      "sha256": "805259c46c943415ddbe22457ea473ac1060f37ec57a6318be0fbcc49c901935",
+      "bytes": 2067
+    },
+    {
+      "source": "apps/api/Features/WinPrediction/WinDatasetExporter.cs",
+      "archive": "archive/2026-10-25-superseded/source/apps/api/Features/WinPrediction/WinDatasetExporter.cs",
+      "action": "move",
+      "group": "win-v3",
+      "sha256": "6801c93ebb420b792288bd12cea39531c545b596189a8d81e0c25ed131ae84d4",
+      "bytes": 6394
+    },
+    {
+      "source": "tools/train_win_c4_controls.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/train_win_c4_controls.py",
+      "action": "move",
+      "group": "completed-c4-comparison",
+      "sha256": "42de70ca8182d10c345926ec9bfc66e2f495d46ce1d9a16efecc799458090efb",
+      "bytes": 18758
+    },
+    {
+      "source": "tools/test_win_c4_controls.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/test_win_c4_controls.py",
+      "action": "move",
+      "group": "completed-c4-comparison",
+      "sha256": "d335a40b3ec0a529920d8a6efc489a173b9cc9bbc49246561ee221e691927722",
+      "bytes": 8875
+    },
+    {
+      "source": "tools/explore_situation_input_views.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/explore_situation_input_views.py",
+      "action": "move",
+      "group": "old-input-experiments",
+      "sha256": "604456c95df10cdeb1e502f19543a8c868f5716cd5058912357c235a3a154426",
+      "bytes": 5408
+    },
+    {
+      "source": "tools/measure_situation_facts_tokens.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/measure_situation_facts_tokens.py",
+      "action": "move",
+      "group": "old-input-experiments",
+      "sha256": "eb7fea4197806178f789563305b94096a4b7e95c989b6807dea622ad2518d0b6",
+      "bytes": 7731
+    },
+    {
+      "source": "tools/validate_situation_facts_budget.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/validate_situation_facts_budget.py",
+      "action": "move",
+      "group": "old-input-experiments",
+      "sha256": "57ed00a5e8b5a5e44b33f21a8dbda727c630d2092d49584030ec995a060dfd70",
+      "bytes": 11063
+    },
+    {
+      "source": "tools/prepare_situation_qlora.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/prepare_situation_qlora.py",
+      "action": "move",
+      "group": "completed-one-time-tools",
+      "sha256": "8b43a16e238cdc3a65f7eab0d9e4f0bca0dd3f44231f884dea64f810280fe2c4",
+      "bytes": 7339
+    },
+    {
+      "source": "tools/audit_situation_stage6_completion.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/audit_situation_stage6_completion.py",
+      "action": "move",
+      "group": "completed-one-time-tools",
+      "sha256": "1b1a074a3c027ab016c9c89e797d4da954c5a0241e0d46bbad0005f3633547e3",
+      "bytes": 6692
+    },
+    {
+      "source": "tools/publish_situation_stage6_preparation.py",
+      "archive": "archive/2026-10-25-superseded/source/tools/publish_situation_stage6_preparation.py",
+      "action": "move",
+      "group": "completed-one-time-tools",
+      "sha256": "f65640448bfe086c18ce13d1db52c39a937f2e8b4fbe8f12b2cb8bf55fc70e9e",
+      "bytes": 5279
+    },
+    {
+      "source": "tools/audit_situation_review_pool.py",
+      "group": "completed-review-audit",
+      "archive": "archive/2026-10-25-superseded/source/tools/audit_situation_review_pool.py",
+      "action": "move",
+      "sha256": "5c2586de16340a014420256ee9ea5094d0505b8f69b7ff94d32eb94d0d94ba8f",
+      "bytes": 12179
+    },
+    {
+      "source": "tests/CsDemoMap.Api.Tests/WinPrediction/WinDataPipelineVerifier.cs",
+      "archive": "archive/2026-10-25-superseded/support/tests/CsDemoMap.Api.Tests/WinPrediction/WinDataPipelineVerifier.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 8670,
+      "sha256": "8460a7882e1ace04f24b9e8ab8c92029e2b1b1bfcd923693d8e72f644869fa09"
+    },
+    {
+      "source": "apps/cli/DeveloperCommandDispatcher.cs",
+      "archive": "archive/2026-10-25-superseded/support/apps/cli/DeveloperCommandDispatcher.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 22987,
+      "sha256": "a544ff024bdcd8d9e42b05c0e48094f6af3061257f43e2d9ccc0d3c1341143ec"
+    },
+    {
+      "source": "apps/cli/DeveloperCommandHelp.cs",
+      "archive": "archive/2026-10-25-superseded/support/apps/cli/DeveloperCommandHelp.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 3489,
+      "sha256": "776bf9b13e555460a685b3faf679420db1727161f344e9d1b0995604951218c5"
+    },
+    {
+      "source": "apps/api/Features/WinPrediction/WinDatasetV4Exporter.cs",
+      "archive": "archive/2026-10-25-superseded/support/apps/api/Features/WinPrediction/WinDatasetV4Exporter.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 4197,
+      "sha256": "444e1d15240bff222e6b737aa9847d366a0a7eae6c8b1b3f79a2d123031e235d"
+    },
+    {
+      "source": "apps/api/Features/WinPrediction/WinSpatialDatasetExporter.cs",
+      "archive": "archive/2026-10-25-superseded/support/apps/api/Features/WinPrediction/WinSpatialDatasetExporter.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 6541,
+      "sha256": "cc7e1eec88048a76aeaec01b0337f2909c22aa02023c8d4451db02b5b7113d18"
+    },
+    {
+      "source": "apps/api/Features/WinPrediction/Models/WinTrainingModels.cs",
+      "archive": "archive/2026-10-25-superseded/support/apps/api/Features/WinPrediction/Models/WinTrainingModels.cs",
+      "action": "copy",
+      "group": "restore-support",
+      "bytes": 3485,
+      "sha256": "92de3c04c3ed108b9d62adc8c784f66272fb58f67170546b0aeda0862ea26d39"
+    }
+  ]
+}

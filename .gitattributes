@@ -12,3 +12,6 @@
 /schemas/situation/minimap-scene-v1.schema.json text eol=crlf
 /schemas/situation/situation-facts-v1.schema.json text eol=crlf
 /schemas/situation/situation-narrative-v1.schema.json text eol=crlf
+
+# Preserve archive hashes independent of checkout line endings.
+/archive/** -text
