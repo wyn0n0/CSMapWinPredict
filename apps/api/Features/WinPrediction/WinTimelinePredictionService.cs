@@ -22,9 +22,21 @@ public sealed class WinTimelinePredictionService
         DemoTimeline timeline,
         CancellationToken cancellationToken)
     {
-        var model = inference.GetStatus();
+        var contract = WinMapContract.Find(timeline.Metadata.MapName);
+        var worker = inference.ForMap(timeline.Metadata.MapName);
+        if (contract is null || worker is null)
+        {
+            var reason = contract is not null
+                ? $"{contract.Label} 尚无专用胜率模型，回放和事件仍可查看。"
+                : "当前地图暂无胜率模型，回放和事件仍可查看。";
+            return new(new WinPredictionManifest("unavailable", WinInferenceClient.SchemaVersion,
+                contract?.SemanticVersion ?? "unsupported-map", null, null, null, 0,
+                SampleIntervalSeconds, reason), []);
+        }
+
+        var model = worker.GetStatus();
         if (!model.Ready)
-            return Unavailable(model.Error ?? $"Model status is {model.Status}.", model);
+            return Unavailable(model.Error ?? $"Model status is {model.Status}.", model, contract);
 
         try
         {
@@ -32,11 +44,11 @@ public sealed class WinTimelinePredictionService
             var sampling = WinEventSampleBuilder.Build(timeline, cancellationToken);
             var samples = sampling.Samples;
             var points = new List<WinPredictionPoint>(samples.Count);
-            for (var offset = 0; offset < samples.Count; offset += inference.MaxBatchSize)
+            for (var offset = 0; offset < samples.Count; offset += worker.MaxBatchSize)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var batch = samples.Skip(offset).Take(inference.MaxBatchSize).ToArray();
-                var probabilities = await inference.PredictAsync(batch, cancellationToken);
+                var batch = samples.Skip(offset).Take(worker.MaxBatchSize).ToArray();
+                var probabilities = await worker.PredictAsync(batch, cancellationToken);
                 for (var index = 0; index < batch.Length; index++)
                 {
                     var sample = batch[index];
@@ -75,21 +87,22 @@ public sealed class WinTimelinePredictionService
         }
         catch (Exception exception)
         {
-            var current = inference.GetStatus();
+            var current = worker.GetStatus();
             var error = current.Error ?? exception.Message;
             logger.LogWarning(exception, "胜率推理失败，Demo 将不含预测点：{Error}", error);
-            return Unavailable(error, model);
+            return Unavailable(error, model, contract);
         }
     }
 
     private static WinTimelinePredictionResult Unavailable(
         string error,
-        WinModelStatus model) =>
+        WinModelStatus model,
+        WinMapContract contract) =>
         new(
             new(
                 Status: "unavailable",
                 SchemaVersion: WinInferenceClient.SchemaVersion,
-                SemanticVersion: WinFeatureSampleBuilder.SemanticVersion,
+                SemanticVersion: contract.SemanticVersion,
                 model.SelectedModel,
                 model.Calibration,
                 model.ArtifactSha256,
@@ -102,7 +115,7 @@ public sealed class WinTimelinePredictionService
         new(
             Status: "ready",
             SchemaVersion: WinInferenceClient.SchemaVersion,
-            SemanticVersion: WinFeatureSampleBuilder.SemanticVersion,
+            SemanticVersion: model.SemanticVersion!,
             model.SelectedModel,
             model.Calibration,
             model.ArtifactSha256,

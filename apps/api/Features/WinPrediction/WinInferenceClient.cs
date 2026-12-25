@@ -13,8 +13,8 @@ public sealed class WinInferenceOptions
     public bool Enabled { get; set; } = true;
     public string PythonExecutable { get; set; } = "python";
     public string ScriptPath { get; set; } = "tools/win_inference_service.py";
-    public string ModelDirectory { get; set; } =
-        "models/win-baseline-v4-holdout-87-8-20260908";
+    public string ModelDirectory { get; set; } = "models/replay/de_mirage";
+    public string Dust2ModelDirectory { get; set; } = "models/replay/de_dust2";
     public int StartupTimeoutSeconds { get; set; } = 30;
     public int RequestTimeoutSeconds { get; set; } = 15;
     public int ShutdownTimeoutSeconds { get; set; } = 3;
@@ -38,9 +38,43 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
 {
     public const int SchemaVersion = 4;
 
+    private readonly Dictionary<string, WinInferenceWorker> workers;
+
+    public WinInferenceClient(IOptions<WinInferenceOptions> options, ILogger<WinInferenceClient> logger)
+    {
+        var config = options.Value;
+        workers = new(StringComparer.Ordinal)
+        {
+            [WinMapContract.Mirage.MapName] = new(config, logger, WinMapContract.Mirage, config.ModelDirectory),
+            [WinMapContract.Dust2.MapName] = new(config, logger, WinMapContract.Dust2, config.Dust2ModelDirectory)
+        };
+    }
+
+    internal WinInferenceWorker? ForMap(string mapName) => workers.GetValueOrDefault(mapName);
+
+    public WinModelStatus GetStatus() => workers[WinMapContract.Mirage.MapName].GetStatus();
+
+    public Task StartAsync(CancellationToken cancellationToken) =>
+        Task.WhenAll(workers.Values.Select(worker => worker.StartAsync(cancellationToken)));
+
+    public Task StopAsync(CancellationToken cancellationToken) =>
+        Task.WhenAll(workers.Values.Select(worker => worker.StopAsync(cancellationToken)));
+
+    public async ValueTask DisposeAsync()
+    {
+        foreach (var worker in workers.Values)
+            await worker.DisposeAsync();
+    }
+}
+
+// Each map owns its process, request stream and failure state for the lifetime of the API.
+internal sealed class WinInferenceWorker : IAsyncDisposable
+{
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly WinInferenceOptions options;
     private readonly ILogger<WinInferenceClient> logger;
+    private readonly WinMapContract contract;
+    private readonly string directory;
     private readonly SemaphoreSlim requestGate = new(1, 1);
     private readonly object stateGate = new();
     private readonly Queue<string> stderrTail = new();
@@ -51,12 +85,16 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
     private bool stopping;
     private WinModelStatus status = EmptyStatus("stopped", null);
 
-    public WinInferenceClient(
-        IOptions<WinInferenceOptions> options,
-        ILogger<WinInferenceClient> logger)
+    public WinInferenceWorker(
+        WinInferenceOptions options,
+        ILogger<WinInferenceClient> logger,
+        WinMapContract contract,
+        string directory)
     {
-        this.options = options.Value;
+        this.options = options;
         this.logger = logger;
+        this.contract = contract;
+        this.directory = directory;
     }
 
     public int MaxBatchSize => options.MaxBatchSize;
@@ -80,7 +118,7 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
         {
             ValidateOptions();
             var scriptPath = ResolveExistingPath(options.ScriptPath, directory: false);
-            var modelDirectory = ResolveExistingPath(options.ModelDirectory, directory: true);
+            var modelDirectory = ResolveExistingPath(directory, directory: true);
             var startInfo = new ProcessStartInfo
             {
                 FileName = options.PythonExecutable,
@@ -95,6 +133,8 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
                 StandardErrorEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)
             };
             startInfo.ArgumentList.Add(scriptPath);
+            startInfo.ArgumentList.Add("--map");
+            startInfo.ArgumentList.Add(contract.MapName);
             startInfo.ArgumentList.Add("--model-dir");
             startInfo.ArgumentList.Add(modelDirectory);
             startInfo.ArgumentList.Add("--max-batch-size");
@@ -138,7 +178,7 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
         {
             var detail = WithStderr(exception.Message);
             SetStatus(EmptyStatus("unavailable", detail));
-            logger.LogError(exception, "无法启动胜率推理服务：{Detail}", detail);
+            logger.LogError(exception, "无法启动 {Map} 胜率推理服务：{Detail}", contract.MapName, detail);
             await TerminateProcessAsync();
         }
     }
@@ -149,6 +189,8 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
     {
         if (samples.Count == 0)
             return Array.Empty<WinProbability>();
+        if (samples.Any(sample => sample.MapName != contract.MapName))
+            throw new ArgumentException($"This model only supports {contract.MapName}.", nameof(samples));
         if (samples.Count > options.MaxBatchSize)
             throw new ArgumentOutOfRangeException(
                 nameof(samples),
@@ -164,8 +206,8 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
                 "predict",
                 new
                 {
-                    schemaVersion = SchemaVersion,
-                    semanticVersion = WinFeatureSampleBuilder.SemanticVersion,
+                    schemaVersion = WinInferenceClient.SchemaVersion,
+                    semanticVersion = contract.SemanticVersion,
                     samples
                 },
                 TimeSpan.FromSeconds(options.RequestTimeoutSeconds),
@@ -325,7 +367,7 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
                 requestGate.Release();
         }
     }
-    private static WinModelStatus ParseHealth(JsonElement result)
+    private WinModelStatus ParseHealth(JsonElement result)
     {
         var runtime = result.GetProperty("runtime")
             .EnumerateObject()
@@ -345,8 +387,9 @@ public sealed class WinInferenceClient : IHostedService, IAsyncDisposable
             result.GetProperty("artifactSha256").GetString(),
             runtime,
             Error: null);
-        if (status.SchemaVersion != SchemaVersion ||
-            status.SemanticVersion != WinFeatureSampleBuilder.SemanticVersion)
+        if (status.SchemaVersion != WinInferenceClient.SchemaVersion ||
+            status.SemanticVersion != contract.SemanticVersion ||
+            result.GetProperty("mapName").GetString() != contract.MapName)
             throw new WinInferenceException("Python health response reported an incompatible model contract.");
         return status;
     }

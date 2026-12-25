@@ -1,0 +1,14 @@
+{
+  "status": "complete",
+  "schemaVersion": 4,
+  "semanticVersion": "dust2-semantics-v4.2",
+  "selectedModel": "logistic",
+  "calibration": "sigmoid",
+  "mapName": "de_dust2",
+  "artifacts": {
+    "baseline.joblib": "e76c79d16a41c5ab1649e6da8a7ded4d7fbb6b243c796acedd6489bb3c693d16",
+    "feature-manifest.json": "5422362b9d48b5c5d71d3f64bd3eb016f0af63f30517e9d5c57abbdf4e2bdde0",
+    "inference-fixtures.json": "1226b8bdab4ac6b8e7c93749e4e00c2fae322a10fd100a0d5b40dc014a7e76ca",
+    "report.json": "18ffd206e8f60fddf6f6b64b1b4e16f7671fb5b8da258cbcc65b2ec9030064e4"
+  }
+}

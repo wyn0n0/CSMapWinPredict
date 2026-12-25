@@ -54,7 +54,7 @@ public static class WinSpatialDatasetExporter
         await Save(Path.Combine(baseDirectory, "manifest.json"), new
         {
             schemaVersion = 4, semanticVersion = WinFeatureSampleBuilder.SemanticVersion,
-            parserVersion = "DemoFile.Game.Cs/0.44.1", sampleStrideTicks = 64,
+            parserVersion = DemoParserService.ParserVersion, sampleStrideTicks = 64,
             status = "complete", createdAtUtc = DateTimeOffset.UtcNow, matches = reports
         }, token);
         var hashes = new Dictionary<string, string>();

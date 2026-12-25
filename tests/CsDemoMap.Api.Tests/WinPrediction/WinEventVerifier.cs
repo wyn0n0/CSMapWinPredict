@@ -13,6 +13,19 @@ internal static class WinEventVerifier
         var timeline = Fixture();
         var legacy = new WinFeatureSampleBuilder().Build(timeline).Samples;
         var hybrid = WinEventSampleBuilder.Build(timeline);
+        var dust = WinEventSampleBuilder.Build(timeline with
+        {
+            Metadata = timeline.Metadata with { MapName = "de_dust2" }
+        });
+        Check(dust.Samples.All(s => s.MapName == "de_dust2") &&
+              dust.Samples.Select(s => s.Tick).SequenceEqual(hybrid.Samples.Select(s => s.Tick)),
+              "Dust II preserves regular and event ticks");
+        var geometry = MapFeatureGeometries.Find("de_dust2")!;
+        var siteA = geometry.Normalize(geometry.SiteA.X, geometry.SiteA.Y);
+        var siteB = geometry.Normalize(geometry.SiteB.X, geometry.SiteB.Y);
+        Check(Math.Abs(siteA.X - .80) < 1e-9 && Math.Abs(siteA.Y - .16) < 1e-9 &&
+              Math.Abs(siteB.X - .21) < 1e-9 && Math.Abs(siteB.Y - .12) < 1e-9,
+              "Dust II site anchors match training");
         Check(legacy.All(sample => JsonNode.DeepEquals(sample.Features,
             hybrid.Samples.Single(s => s.Tick == sample.Tick).Features)), "regular feature parity");
         Check(hybrid.Samples.Select(s => s.Tick).Distinct().Count() == hybrid.Samples.Count, "same-tick deduplication");
@@ -61,7 +74,7 @@ internal static class WinEventVerifier
             sidecar.SemanticFrames.Single(f => f.Tick == 149).Tick == 149 && slice.Window.EventStatesIncluded &&
             !timeline.Frames.Any(f => f.Tick == 149),
             "event replay state is added without rewriting original timeline");
-        Console.WriteLine("Win event sampling/comparison checks passed: 20");
+        Console.WriteLine("Win event sampling/comparison checks passed: 22");
     }
 
     public static async Task VerifyRealAsync(string path, int stopTick, string output, CancellationToken token)

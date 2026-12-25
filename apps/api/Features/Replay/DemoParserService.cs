@@ -1,3 +1,4 @@
+using System.Reflection;
 using CsDemoMap.Api.Models;
 using DemoFile;
 using DemoFile.Game.Cs;
@@ -6,6 +7,10 @@ namespace CsDemoMap.Api.Services;
 
 public sealed class DemoParserService
 {
+    // DemoFile's file version appends a build revision to the three-part package version.
+    internal static string ParserVersion { get; } = "DemoFile.Game.Cs/" + Version.Parse(
+        typeof(CsDemoParser).Assembly.GetCustomAttribute<AssemblyFileVersionAttribute>()!.Version).ToString(3);
+
     public const int SampleRate = 8;
     public const int UtilitySampleRate = 16;
     private const int TickRate = 64;

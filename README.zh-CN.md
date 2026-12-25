@@ -4,7 +4,7 @@
 
 CS Demo Map 是一个面向 Counter-Strike 2 的比赛回放与胜率分析项目。导入 `.dem` 录像后，可以在交互式雷达地图上查看比赛进程，并结合玩家状态、装备和炸弹情况，观察当前回合的胜率变化。
 
-项目目前以 **Mirage** 为主要支持地图，适合用于比赛复盘、战术观察和胜率模型研究。
+网页回放支持 **Dust II 和 Mirage** 的回合胜率。导入录像后，程序按 Demo 内记录的地图自动选择模型。
 
 ![浅色分析工作台 — 设计概念预览](docs/assets/light-analysis-concept.png)
 
@@ -17,7 +17,7 @@ CS Demo Map 是一个面向 Counter-Strike 2 的比赛回放与胜率分析项�
 - **整回合复盘**：查看完整胜率曲线与事件组前后对比，点击曲线定位或回看事件发生前的过程。
 - **交互式播放控制**：支持播放、暂停、时间跳转和倍速，便于定位并反复查看关键时刻。
 - **轨迹与道具展示**：显示玩家移动路线、投掷物、烟雾和燃烧区域，支持按需切换显示图层。
-- **回合胜率预测**：配置配套模型后，随回放进度展示 T 方和 CT 方赢下当前回合的估计概率。
+- **回合胜率预测**会在回放中显示双方当前回合的获胜概率、地图和模型版本。
 - **内置示例模式**：无需准备真实 Demo 或模型，即可通过模拟数据体验回放界面。
 
 回放采用俯视雷达视角，重点呈现站位与局势变化，不提供游戏内的第一人称画面。
@@ -53,13 +53,13 @@ npm run dev:web
 
 ## 本地运行与 Demo 导入
 
-完整回放服务还需要 **.NET SDK 10.0 或更新版本**。启用胜率预测时，需要额外准备 **Python 3、pip** 和配套模型包。
+完整回放服务还需要 **.NET SDK 10.0 或更新版本**。启用胜率预测还需要 **Python 3 和 pip**。
 
 在项目根目录安装依赖：
 
 ```bash
 npm install
-dotnet restore apps/api/CsDemoMap.Api.csproj
+dotnet restore apps/api/CsDemoMap.Api.csproj --artifacts-path .artifacts/dotnet
 ```
 
 需要胜率预测时，安装 Python 依赖：
@@ -68,7 +68,7 @@ dotnet restore apps/api/CsDemoMap.Api.csproj
 python -m pip install -r requirements-inference.txt
 ```
 
-**仓库不包含模型包、训练数据集和真实 Demo。** 胜率预测需要另行配置与当前版本匹配的模型；模型目录及配置方式见下方“配置与开发”。
+仓库提供两套[最小推理包](models/replay/)，安装依赖后即可使用。训练数据和真实录像由使用者自行保管。
 
 如果示例服务仍在运行，先按 `Ctrl+C` 停止，再启动完整服务：
 
@@ -78,7 +78,7 @@ npm run dev
 
 启动后访问 [http://localhost:5173](http://localhost:5173)：
 
-1. 在页面右上角选择 CS2 `.dem` 文件。
+1. 在页面右上角选择 CS2 的 `.dem` 或单场 `.dem.gz` 文件。
 2. 等待导入完成，页面会显示读取和处理进度；大文件耗时可能较长。
 3. 使用播放控件、时间条和倍速选项进行复盘。
 4. 模型可用时，回合进行过程中会显示双方胜率；否则仅提供回放。
@@ -96,13 +96,13 @@ npm run dev
 截至 **2026-10-23**：
 
 - **已实现**：浅色回放工作台、人物平滑显示、整回合胜率复盘、事件前后对比、道具展示，以及配套模型的回合胜率预测。
-- **持续改进**：当前胜率模型已完成额外 13 场比赛的评估，C4 状态／距离固定对照也已完成开发评估，生产默认模型未切换；开局和双方人数相同的场景仍是主要改进方向。
+- Mirage 保留原有权重。Dust II 首版使用 28 场训练和 7 场开发验证，仍需用新比赛评估效果。
 - **实验阶段**：独立残局预测、GSI 接收与录制已实现；站位特征的模型对照已完成开发评估，正式采用仍需新比赛验证。自动局势解说仍在研发，上述实验均未接入用户界面。
 
 ## 当前限制
 
 - 主界面分析已录制的 Demo；GSI 数据通过独立实验脚本接收，尚未接入主界面。
-- 当前预测和地图配置主要针对 Mirage，其他地图的效果尚未验证。
+- 网页胜率仅用于 Mirage 和 Dust II。其他地图或模型不可用时仍可回看录像与事件。
 - 大型 Demo 的处理时间和内存占用可能较高。
 - 导入记录暂不持久保存，重启服务后需要重新导入。
 
@@ -111,23 +111,25 @@ npm run dev
 
 ### 模型配置
 
-默认模型目录：
+程序按以下配置为两张地图独立加载模型。
 
-```text
-models/win-baseline-v4-holdout-87-8-20260908
-```
+| 地图 | 默认目录 | 特征版本 |
+| --- | --- | --- |
+| Mirage | `models/replay/de_mirage` | `mirage-semantics-v4.2` |
+| Dust II | `models/replay/de_dust2` | `dust2-semantics-v4.2` |
 
-请使用与当前程序的数据版本匹配的完整模型包，避免混用不同版本的模型和配置。
+仅加载可信来源的模型。程序会核对地图、版本、文件校验值和自检结果。一张地图启动失败时，另一张地图仍可预测。
 
 如需调整 Python 命令或模型目录，可在 Windows PowerShell 中配置后启动：
 
 ```powershell
 $env:WinInference__PythonExecutable = "python"
-$env:WinInference__ModelDirectory = "models/win-baseline-v4-holdout-87-8-20260908"
+$env:WinInference__ModelDirectory = "models/replay/de_mirage"
+$env:WinInference__Dust2ModelDirectory = "models/replay/de_dust2"
 npm run dev
 ```
 
-启动后，[模型状态页面](http://localhost:5088/api/win-model/status)会返回状态信息；`ready` 表示模型可用，`unavailable` 或 `disabled` 表示当前无法提供预测。
+启动后可分别查看 [Mirage 状态](http://localhost:5088/api/win-model/status) 和 [Dust II 状态](http://localhost:5088/api/win-model/status?mapName=de_dust2)。`ready` 表示可用。修复模型或升级服务后，请重启 API 并重新导入录像。
 
 ### 开发验证
 

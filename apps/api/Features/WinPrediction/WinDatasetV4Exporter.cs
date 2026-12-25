@@ -53,7 +53,7 @@ public static class WinDatasetV4Exporter
             {
                 schemaVersion = 4,
                 semanticVersion = SemanticVersion,
-                parserVersion = "DemoFile.Game.Cs/0.44.1",
+                parserVersion = DemoParserService.ParserVersion,
                 sampleStrideTicks = 64,
                 status = "complete",
                 createdAtUtc = DateTimeOffset.UtcNow,
@@ -67,6 +67,8 @@ public static class WinDatasetV4Exporter
         TextWriter writer,
         CancellationToken token)
     {
+        if (timeline.Metadata.MapName != WinMapContract.Mirage.MapName)
+            throw new InvalidDataException("The Mirage training export requires de_mirage.");
         var result = new WinFeatureSampleBuilder().Build(timeline, token);
         foreach (var sample in result.Samples)
         {

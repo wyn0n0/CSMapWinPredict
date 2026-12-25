@@ -46,7 +46,7 @@ public sealed class DemoImportService : BackgroundService
         var id = Guid.NewGuid().ToString("N");
         var directory = Path.Combine(storageRoot, id);
         Directory.CreateDirectory(directory);
-        var sourcePath = Path.Combine(directory, "source.dem");
+        var sourcePath = Path.Combine(directory, DemoSource.IsCompressed(fileName) ? "source.dem.gz" : "source.dem");
 
         try
         {
@@ -150,16 +150,10 @@ public sealed class DemoImportService : BackgroundService
             job.Status = "parsing";
             logger.LogInformation("开始解析 demo {DemoId} ({FileName}, {Size} bytes)", job.Id, job.FileName, job.FileSizeBytes);
 
-            await using var source = new FileStream(
-                job.SourcePath,
-                FileMode.Open,
-                FileAccess.Read,
-                FileShare.Read,
-                1024 * 1024,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var source = await DemoSource.OpenAsync(job.SourcePath, cancellationToken, DemoSource.MaxImportBytes);
             var timeline = await parser.ParseAsync(
                 source,
-                job.FileName,
+                DemoSource.Name(job.FileName),
                 cancellationToken,
                 collectSemantics: true,
                 collectWinEvents: true);

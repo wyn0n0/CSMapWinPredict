@@ -65,6 +65,7 @@ public static class WinEventSampleBuilder
 
     public static WinEventSamples Build(DemoTimeline timeline, CancellationToken token = default)
     {
+        var winMap = WinMapContract.Find(timeline.Metadata.MapName);
         var regular = new WinFeatureSampleBuilder().Build(timeline, token).Samples;
         var samples = regular.ToDictionary(s => s.Tick);
         var triggers = regular.ToDictionary(s => s.Tick, _ => new HashSet<string> { "regular" });
@@ -87,7 +88,7 @@ public static class WinEventSampleBuilder
         foreach (var round in semantics.Attempts.Where(r => r.Disposition == "completed"))
         {
             var regularStates = semantics.Frames.Where(s =>
-                RoundSampleEligibility.EvaluateRoundTick(timeline.Metadata.MapName, round, s).Eligible).ToArray();
+                RoundSampleEligibility.EvaluateRoundTick(timeline.Metadata.MapName, round, s, winMap).Eligible).ToArray();
             var history = regularStates.Select(s => WinFeatureSampleBuilder.CorrectFrame(frames[s.Tick], s)).ToArray();
             var equipment = timeline.PlayerEquipmentStates.Where(s => s.Tick >= round.StartTick && s.Tick < round.EndTick).ToArray();
             var legacy = new AsOfTickFeatureBuilder(timeline with { Frames = history, PlayerEquipmentStates = equipment });
@@ -101,7 +102,7 @@ public static class WinEventSampleBuilder
                 var raw = frames.GetValueOrDefault(pair.Key) ?? extra?.Frame;
                 if (semantic is null || raw is null) continue;
                 var frame = WinFeatureSampleBuilder.CorrectFrame(raw, semantic);
-                if (!RoundSampleEligibility.Evaluate(timeline.Metadata.MapName, round, semantic, frame).Eligible) continue;
+                if (!RoundSampleEligibility.Evaluate(timeline.Metadata.MapName, round, semantic, frame, winMap).Eligible) continue;
                 // Keep the 8 Hz history definition. An off-grid query appends only its own
                 // current observation; extra events never rewrite regular sample features.
                 var builder = frames.ContainsKey(pair.Key) ? legacy : new AsOfTickFeatureBuilder(timeline with

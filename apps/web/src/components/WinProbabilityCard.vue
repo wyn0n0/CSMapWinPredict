@@ -26,7 +26,7 @@ const accessibleLabel = computed(() => props.prediction
         <small>ROUND WIN PROBABILITY</small>
         <strong>实时胜率</strong>
       </div>
-      <span class="prediction-status"><i />{{ statusLabel }}</span>
+      <span v-if="prediction" class="prediction-status"><i />{{ statusLabel }}</span>
     </div>
 
     <div

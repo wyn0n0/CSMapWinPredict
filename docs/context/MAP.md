@@ -28,7 +28,7 @@ API 通过 `InternalsVisibleTo` 只向 CLI 和验证程序集开放必要的内�
 | --- | --- | --- |
 | Replay | `apps/api/Features/Replay/` | `DemoParserService`、`DemoImportService`、`DemoWindowSliceBuilder`、回放契约 |
 | Semantics | `apps/api/Features/Semantics/` | `DemoSemanticCollector`、`RoundStateTracker`、`RoundClockResolver`、`RoundRosterTracker`、共享 `RoundSampleEligibility` |
-| Maps | `apps/api/Features/Maps/` | `MapFeatureGeometry`；当前仅有 Mirage 模型几何 |
+| Maps | `apps/api/Features/Maps/` | `MapFeatureGeometry`；Mirage 和 Dust II 使用各自的坐标与包点 |
 | WinPrediction | `apps/api/Features/WinPrediction/` | as-of 特征、v4 导出、Python 客户端和时间线预测 |
 | Situation/Contracts | `apps/api/Features/Situation/Contracts/` | 四套 v1 契约、规范化 JSON、跨字段验证和模型白名单 |
 | Situation/Scenes | `apps/api/Features/Situation/Scenes/` | Timeline/窗口适配、场景构建、缓存并发和诊断 |

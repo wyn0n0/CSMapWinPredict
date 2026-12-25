@@ -20,12 +20,12 @@
 
 ## 项目定位
 
-本项目解析 Counter-Strike 2 Demo，生成窗口化回放时间线，并在 Mirage 雷达界面展示回合状态与实时胜率。局势理解路径现已能把目标 tick 之前的结构化观察转换为匿名、可复算、可稳定哈希的场景、Facts 和模板 Narrative；阶段四步骤一至五已获批，步骤六 87 场基础数据与步骤七 300 条候选均 complete 并通过技术验收，候选待用户审核。步骤八本地复核工具已通过技术验收；300 条人工复核、局势 API 和产品前端接入仍在后续阶段。胜率模型训练与回放接入已经完成，两条模型路径不得混同。
+本项目解析 Counter-Strike 2 Demo，生成窗口化回放时间线，并在雷达界面展示回合状态。网页回放按录像内的地图名自动选择 Mirage 或 Dust II 回合胜率模型。局势理解路径现已能把目标 tick 之前的结构化观察转换为匿名、可复算、可稳定哈希的场景、Facts 和模板 Narrative；阶段四步骤一至五已获批，步骤六 87 场基础数据与步骤七 300 条候选均 complete 并通过技术验收，候选待用户审核。步骤八本地复核工具已通过技术验收；300 条人工复核、局势 API 和产品前端接入仍在后续阶段。胜率模型训练与回放接入已经完成，两条模型路径不得混同。
 
 ## 当前权威基线
 
 - 回放窗口协议：`DemoImportService.SchemaVersion = 3`，原 `DemoWindow`、`window-*.json.br`、manifest 和 HTTP 路由保持不变。
-- 胜率数据：v4 及其匹配导出、切分和模型包；v3 只用于历史复现。
+- 网页胜率采用 v4。两张地图的[最小推理包](models/replay/)独立加载。[配置和检查方法](README.zh-CN.md#模型配置)包含各自的版本与状态地址。
 - 局势契约：`minimap-scene-v1`、`situation-facts-v1`、`situation-narrative-v1`、`situation-analysis-v1`。
 - 场景构建器：`situation-scene-builder-v1.3`；几何：`mirage-geometry-v1`。
 - 窗口语义侧车：`situation-window-sidecar-v1`，独立于原回放窗口协议。

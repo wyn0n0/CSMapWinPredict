@@ -47,19 +47,23 @@ export async function importDemo(
   return waitForImportedDemo(accepted, onStage)
 }
 
-export async function listOfflineDemos(): Promise<OfflineDemoCatalog> {
-  const response = await fetch('/api/demos/offline', { cache: 'no-store' })
+type OfflineMap = 'de_mirage' | 'de_dust2'
+
+export async function listOfflineDemos(mapName?: OfflineMap): Promise<OfflineDemoCatalog> {
+  const query = mapName ? `?mapName=${mapName}` : ''
+  const response = await fetch(`/api/demos/offline${query}`, { cache: 'no-store' })
   return readJson<OfflineDemoCatalog>(response, '读取离线 Demo 列表失败')
 }
 
 export async function importOfflineDemo(
   fileName: string,
   onStage: (stage: ImportStage) => void = () => {},
+  mapName?: OfflineMap,
 ): Promise<ImportedDemo> {
   const response = await fetch('/api/demos/offline/import', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName }),
+    body: JSON.stringify({ fileName, mapName }),
   })
   const accepted = await readJson<DemoImportAccepted>(response, '离线 Demo 导入失败')
   onStage(normalizeStage(accepted.status))

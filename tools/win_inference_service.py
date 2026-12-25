@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve schema-v4 Mirage round-win predictions over JSON Lines stdin/stdout."""
+"""Serve one map's schema-v4 round-win predictions over JSON Lines stdin/stdout."""
 
 from __future__ import annotations
 
@@ -22,11 +22,12 @@ import sklearn
 
 SCHEMA_VERSION = 4
 SEMANTIC_VERSION = "mirage-semantics-v4.2"
-DEFAULT_MODEL_DIR = (
-    Path(__file__).resolve().parents[1]
-    / "models"
-    / "win-baseline-v4-holdout-87-8-20260908"
-)
+MODEL_ROOT = Path(__file__).resolve().parents[1] / "models" / "replay"
+DEFAULT_MODEL_DIR = MODEL_ROOT / "de_mirage"
+MODEL_DEFAULTS = {
+    "de_mirage": (SEMANTIC_VERSION, DEFAULT_MODEL_DIR),
+    "de_dust2": ("dust2-semantics-v4.2", MODEL_ROOT / "de_dust2"),
+}
 DEFAULT_MAX_BATCH_SIZE = 512
 DEFAULT_MAX_REQUEST_BYTES = 4 * 1024 * 1024
 FORBIDDEN_FIELDS = frozenset(
@@ -104,7 +105,11 @@ def _get_path(value: dict[str, Any], path: str) -> tuple[bool, Any]:
 
 
 class WinModelRuntime:
-    def __init__(self, model_dir: Path):
+    def __init__(self, model_dir: Path, map_name: str = "de_mirage"):
+        if map_name not in MODEL_DEFAULTS:
+            raise ModelLoadError(f"Unsupported inference map: {map_name}")
+        self.map_name = map_name
+        self.semantic_version = MODEL_DEFAULTS[map_name][0]
         self.model_dir = model_dir.resolve()
         model_manifest = _require_mapping(
             _read_json(self.model_dir / "model-manifest.json"), "model-manifest.json"
@@ -165,7 +170,8 @@ class WinModelRuntime:
         self.info = {
             "status": "ready",
             "schemaVersion": SCHEMA_VERSION,
-            "semanticVersion": SEMANTIC_VERSION,
+            "mapName": self.map_name,
+            "semanticVersion": self.semantic_version,
             "selectedModel": model_manifest["selectedModel"],
             "calibration": model_manifest["calibration"],
             "featureCount": len(self.feature_names),
@@ -180,13 +186,15 @@ class WinModelRuntime:
             },
         }
 
-    @classmethod
-    def _validate_version(cls, document: dict[str, Any], name: str):
+    def _validate_version(self, document: dict[str, Any], name: str):
         if document.get("schemaVersion") != SCHEMA_VERSION:
             raise ModelLoadError(f"{name} schemaVersion must be {SCHEMA_VERSION}")
-        if document.get("semanticVersion") != SEMANTIC_VERSION:
-            raise ModelLoadError(f"{name} semanticVersion must be {SEMANTIC_VERSION}")
-        if document.get("featureContract") != getattr(cls, "FEATURE_CONTRACT", None):
+        if document.get("semanticVersion") != self.semantic_version:
+            raise ModelLoadError(f"{name} semanticVersion must be {self.semantic_version}")
+        # Only the original Mirage bundle predates the explicit mapName field.
+        if document.get("mapName", "de_mirage") != self.map_name:
+            raise ModelLoadError(f"{name} belongs to another map")
+        if document.get("featureContract") != getattr(self, "FEATURE_CONTRACT", None):
             raise ModelLoadError(f"{name} has an unsupported experimental feature contract")
 
     def _flatten_sample(self, sample: Any, index: int) -> dict[str, Any]:
@@ -221,6 +229,14 @@ class WinModelRuntime:
                     "missing_features", f"samples[{index}] is missing {preview}{suffix}"
                 )
 
+        # Only production v4 has this fixed 98-field contract. The isolated
+        # experimental runtimes validate their own feature sets, some without mapName.
+        if getattr(self, "FEATURE_CONTRACT", None) is None and (
+            flattened.get("mapName") != self.map_name
+            or sample.get("mapName", self.map_name) != self.map_name
+            or (isinstance(nested_features, dict) and nested_features.get("mapName", self.map_name) != self.map_name)
+        ):
+            raise RequestError("unsupported_map", f"This model only supports {self.map_name}")
         for name in self.numeric_features:
             value = flattened[name]
             if value is None:
@@ -315,9 +331,9 @@ def process_request(
         elif operation == "predict":
             if request.get("schemaVersion") != SCHEMA_VERSION:
                 raise RequestError("schema_mismatch", f"schemaVersion must be {SCHEMA_VERSION}")
-            if request.get("semanticVersion") != SEMANTIC_VERSION:
+            if request.get("semanticVersion") != runtime.semantic_version:
                 raise RequestError(
-                    "semantic_mismatch", f"semanticVersion must be {SEMANTIC_VERSION}"
+                    "semantic_mismatch", f"semanticVersion must be {runtime.semantic_version}"
                 )
             result = {"predictions": runtime.predict(request.get("samples"), max_batch_size)}
             stop = False
@@ -380,7 +396,8 @@ def serve(runtime: WinModelRuntime, max_batch_size: int, max_request_bytes: int)
 
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model-dir", type=Path, default=DEFAULT_MODEL_DIR)
+    parser.add_argument("--map", choices=MODEL_DEFAULTS, default="de_mirage")
+    parser.add_argument("--model-dir", type=Path)
     parser.add_argument("--max-batch-size", type=int, default=DEFAULT_MAX_BATCH_SIZE)
     parser.add_argument("--max-request-bytes", type=int, default=DEFAULT_MAX_REQUEST_BYTES)
     parser.add_argument(
@@ -398,7 +415,7 @@ def main() -> int:
         print("max-request-bytes must be at least 1024", file=sys.stderr)
         return 2
     try:
-        runtime = WinModelRuntime(args.model_dir)
+        runtime = WinModelRuntime(args.model_dir or MODEL_DEFAULTS[args.map][1], args.map)
     except ModelLoadError as error:
         print(json.dumps({"status": "failed", "error": str(error)}), file=sys.stderr, flush=True)
         return 1

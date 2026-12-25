@@ -8,7 +8,8 @@ internal sealed record RoundSampleEligibilityResult(
 
 /// <summary>
 /// The shared schema v4.2/stage-four gate for a semantic round frame.
-/// Outcome fields deliberately never enter this contract.
+/// Outcome fields deliberately never enter this contract. Stage four stays
+/// Mirage-only. Only win sampling passes an explicit map contract.
 /// </summary>
 internal static class RoundSampleEligibility
 {
@@ -25,13 +26,14 @@ internal static class RoundSampleEligibility
     internal static RoundSampleEligibilityResult EvaluateRoundTick(
         string mapName,
         RoundAttempt attempt,
-        SemanticFrame frame)
+        SemanticFrame frame,
+        WinMapContract? winMap = null)
     {
         ArgumentNullException.ThrowIfNull(mapName);
         ArgumentNullException.ThrowIfNull(attempt);
         ArgumentNullException.ThrowIfNull(frame);
 
-        if (!string.Equals(mapName, "de_mirage", StringComparison.Ordinal))
+        if (mapName != (winMap ?? WinMapContract.Mirage).MapName)
             return Reject(UnsupportedMap);
         if (!string.Equals(attempt.Disposition, "completed", StringComparison.Ordinal))
             return Reject(RoundNotCompleted);
@@ -51,10 +53,11 @@ internal static class RoundSampleEligibility
         string mapName,
         RoundAttempt attempt,
         SemanticFrame frame,
-        DemoFrame correctedSnapshot)
+        DemoFrame correctedSnapshot,
+        WinMapContract? winMap = null)
     {
         ArgumentNullException.ThrowIfNull(correctedSnapshot);
-        var roundTick = EvaluateRoundTick(mapName, attempt, frame);
+        var roundTick = EvaluateRoundTick(mapName, attempt, frame, winMap);
         if (!roundTick.Eligible)
             return roundTick;
         if (correctedSnapshot.Tick != frame.Tick)

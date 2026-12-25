@@ -15,3 +15,8 @@
 
 # Preserve archive hashes independent of checkout line endings.
 /archive/** -text
+
+# The replay loader verifies the exact bytes listed in each model manifest.
+/models/replay/** -text
+/models/replay/**/feature-manifest.json whitespace=cr-at-eol
+/models/replay/**/inference-fixtures.json whitespace=cr-at-eol

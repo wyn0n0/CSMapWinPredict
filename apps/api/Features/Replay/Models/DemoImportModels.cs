@@ -41,7 +41,7 @@ public sealed record DemoImportStatus(
     string? Error,
     DemoManifest? Manifest);
 
-public sealed record OfflineDemoImportRequest(string? FileName);
+public sealed record OfflineDemoImportRequest(string? FileName, string? MapName = null);
 
 public sealed record OfflineDemoFile(
     string FileName,

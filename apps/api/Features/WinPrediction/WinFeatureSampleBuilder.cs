@@ -13,6 +13,7 @@ public sealed class WinFeatureSampleBuilder
     {
         var semantic = timeline.Semantics ??
             throw new InvalidOperationException("Semantic collection is required.");
+        var winMap = WinMapContract.Find(timeline.Metadata.MapName);
         var frames = timeline.Frames.ToDictionary(frame => frame.Tick);
         var samples = new List<WinInferenceSample>();
         var targets = new Dictionary<string, WinTrainingTarget>(StringComparer.Ordinal);
@@ -27,7 +28,7 @@ public sealed class WinFeatureSampleBuilder
             token.ThrowIfCancellationRequested();
             var candidates = semantic.Frames.Where(frame =>
                     RoundSampleEligibility.EvaluateRoundTick(
-                        timeline.Metadata.MapName, attempt, frame).Eligible)
+                        timeline.Metadata.MapName, attempt, frame, winMap).Eligible)
                 .OrderBy(frame => frame.Tick)
                 .ToArray();
             // Build history within this attempt only: no bomb/equipment carry from a restart.
@@ -54,7 +55,7 @@ public sealed class WinFeatureSampleBuilder
                     continue;
                 previous = sample.Tick;
                 var eligibility = RoundSampleEligibility.Evaluate(
-                    timeline.Metadata.MapName, attempt, sample, correctedByTick[sample.Tick]);
+                    timeline.Metadata.MapName, attempt, sample, correctedByTick[sample.Tick], winMap);
                 var reason = eligibility.ReasonCode;
                 var key = $"{sample.Phase}/{attempt.Winner}/{reason ?? "retained"}";
                 byPhaseOutcome[key] = byPhaseOutcome.GetValueOrDefault(key) + 1;
@@ -163,6 +164,8 @@ public sealed class WinFeatureSampleBuilder
         }
         if (quality.AlivePositionKnown < quality.AliveKnown)
         {
+            // CorrectFrame replaces non-finite coordinates with zero for serialization only.
+            if (baseline.ContainsKey("floors")) baseline["floors"] = null;
             foreach (var field in baseline.Select(property => property.Key).Where(key =>
                 key.Contains("Distance", StringComparison.Ordinal) ||
                 key.Contains("Dispersion", StringComparison.Ordinal) ||

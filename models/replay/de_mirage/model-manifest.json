@@ -1,0 +1,14 @@
+{
+  "status": "complete",
+  "schemaVersion": 4,
+  "semanticVersion": "mirage-semantics-v4.2",
+  "selectedModel": "logistic",
+  "calibration": "sigmoid",
+  "mapName": "de_mirage",
+  "artifacts": {
+    "baseline.joblib": "42f198ad900a17fa6f7deaaba44d80e25e155f65142c4e5d41da28b83fb4b760",
+    "feature-manifest.json": "0eea98bd8694c017bae6cd517fd4ac591bc12d7300f82e6bcc458ae060bd5434",
+    "inference-fixtures.json": "14c4fb725ac0be2ef1b69a1b004af3ef97cbfa35f318e74b4fc44fa190fd0343",
+    "report.json": "18ffd206e8f60fddf6f6b64b1b4e16f7671fb5b8da258cbcc65b2ec9030064e4"
+  }
+}

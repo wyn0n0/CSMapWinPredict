@@ -3,7 +3,7 @@ using CsDemoMap.Api.Services;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 
-const long MaxUploadBytes = 1024L * 1024 * 1024;
+const long MaxUploadBytes = DemoSource.MaxImportBytes;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,13 +41,16 @@ app.MapGet("/api/health", (SituationSceneService _) => Results.Ok(new
 {
     status = "ok",
     parser = "DemoFile.Game.Cs",
+    parserVersion = DemoParserService.ParserVersion,
     sampleRate = DemoParserService.SampleRate,
     situationScene = "ready"
 }));
 
-app.MapGet("/api/win-model/status", (WinInferenceClient inference) =>
+app.MapGet("/api/win-model/status", (WinInferenceClient inference, string? mapName) =>
 {
-    var status = inference.GetStatus();
+    var status = mapName is null ? inference.GetStatus() : inference.ForMap(mapName)?.GetStatus();
+    if (status is null)
+        return Results.NotFound(new { mapName, status = "unsupported", ready = false });
     return Results.Json(
         status,
         statusCode: status.Ready
@@ -55,11 +58,15 @@ app.MapGet("/api/win-model/status", (WinInferenceClient inference) =>
             : StatusCodes.Status503ServiceUnavailable);
 });
 
-app.MapGet("/api/demos/offline", (OfflineDemoCatalog catalog) =>
+app.MapGet("/api/demos/offline", (OfflineDemoCatalog catalog, string? mapName) =>
 {
     try
     {
-        return Results.Ok(catalog.List());
+        return Results.Ok(catalog.List(mapName));
+    }
+    catch (ArgumentException exception)
+    {
+        return Results.BadRequest(new { error = exception.Message });
     }
     catch (UnauthorizedAccessException)
     {
@@ -84,7 +91,7 @@ app.MapPost("/api/demos/offline/import", async (
 {
     try
     {
-        var selection = catalog.Resolve(request.FileName);
+        var selection = catalog.Resolve(request.FileName, request.MapName);
         if (selection.File.FileSizeBytes == 0)
             return Results.BadRequest(new { error = "文件为空。" });
         if (selection.File.FileSizeBytes > MaxUploadBytes)
@@ -125,8 +132,8 @@ app.MapPost("/api/demos/import", async (
     if (file.Length == 0)
         return Results.BadRequest(new { error = "文件为空。" });
 
-    if (!string.Equals(Path.GetExtension(file.FileName), ".dem", StringComparison.OrdinalIgnoreCase))
-        return Results.BadRequest(new { error = "只接受 .dem 文件。" });
+    if (!DemoSource.IsSupported(file.FileName))
+        return Results.BadRequest(new { error = "只接受 .dem 或 .dem.gz 文件。" });
 
     if (file.Length > MaxUploadBytes)
         return Results.BadRequest(new { error = "单文件上限为 1 GiB。" });

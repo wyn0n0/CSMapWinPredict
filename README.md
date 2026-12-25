@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 CS Demo Map is a Counter-Strike 2 replay and win-probability analysis project. It turns `.dem` recordings into an interactive radar replay, showing match progress alongside round-win estimates based on player status, equipment and the bomb situation.
 
-The project currently focuses on **Mirage** and supports match review, tactical observation and prediction-model research.
+Replay supports round-win probabilities for **Dust II and Mirage**. The map recorded inside each Demo selects the model automatically.
 
 ![Light analysis workbench — design concept preview](docs/assets/light-analysis-concept.png)
 
@@ -17,7 +17,7 @@ The project currently focuses on **Mirage** and supports match review, tactical 
 - **Round review:** Inspect a whole-round win-probability chart and grouped event comparisons; select a point or replay the lead-up to an event.
 - **Interactive playback:** Play, pause, seek and adjust playback speed to locate and review key moments.
 - **Movement and utility layers:** View player trails, projectiles, smoke and fire areas, with individual display layers that can be toggled as needed.
-- **Round-win prediction:** With a compatible model configured, follow the estimated probability of T or CT winning the current round as the replay progresses.
+- **Round-win prediction** shows both teams’ probabilities, the map and the model version during replay.
 - **Built-in example:** Explore the replay interface with simulated data, without a real Demo or model.
 
 The replay uses a top-down radar view to highlight positioning and changes in the round. It does not reproduce the game’s first-person view.
@@ -53,13 +53,13 @@ Example mode uses built-in simulated data. To import a real Demo, start the full
 
 ## Local setup and Demo import
 
-The full replay service also requires **.NET SDK 10.0 or later**. To enable win predictions, additionally install **Python 3 and pip**, and provide a compatible model bundle.
+The full replay service requires **.NET SDK 10.0 or later**. Install **Python 3 and pip** to enable win predictions.
 
 Install dependencies from the project root:
 
 ```bash
 npm install
-dotnet restore apps/api/CsDemoMap.Api.csproj
+dotnet restore apps/api/CsDemoMap.Api.csproj --artifacts-path .artifacts/dotnet
 ```
 
 For win predictions, install the Python dependencies:
@@ -68,7 +68,7 @@ For win predictions, install the Python dependencies:
 python -m pip install -r requirements-inference.txt
 ```
 
-**Model bundles, training datasets and real Demos are not included in the repository.** Predictions require a model compatible with the current version. See “Configuration and development” below for model paths and settings.
+The repository includes two [minimal inference bundles](models/replay/). You can use them after installing the dependencies. Training data and real Demos stay local.
 
 If the example service is still running, stop it with `Ctrl+C`, then start the full service:
 
@@ -78,7 +78,7 @@ npm run dev
 
 Open [http://localhost:5173](http://localhost:5173), then:
 
-1. Select a CS2 `.dem` file in the upper-right corner of the page.
+1. Select a CS2 `.dem` file or a single-match `.dem.gz` archive in the upper-right corner of the page.
 2. Wait for the import to complete. The page shows reading and processing progress; larger files may take longer.
 3. Review the match using the playback controls, timeline and speed settings.
 4. When the model is available, round-win estimates appear during play. Otherwise, replay remains available without predictions.
@@ -96,13 +96,13 @@ The model remains a development candidate. One same-match GSI/Demo comparison an
 As of **2026-10-23**:
 
 - **Implemented:** A light replay workbench, smooth player motion, whole-round probability review, event comparisons, utility displays and round-win prediction with a compatible model.
-- **Ongoing improvements:** The current model has been evaluated on 13 additional matches. C4 state/distance controls have also completed development evaluation; the production model remains unchanged. Early-round and equal-player-count situations remain key areas for improvement.
+- Mirage keeps its original weights. The first Dust II model uses 28 training matches and 7 development matches. Its performance on new matches remains to be evaluated.
 - **Experimental:** Standalone endgame prediction, GSI reception and recording are implemented. Spatial-feature model comparisons have completed development evaluation; adoption still requires new-match validation. Automatic situation commentary remains in development. These experiments are not integrated into the interface.
 
 ## Limitations
 
 - The main interface analyzes recorded Demos. GSI input is handled by separate experimental scripts and is not integrated into the interface.
-- Predictions and map settings currently focus on Mirage. Results on other maps have not been verified.
+- Predictions cover Mirage and Dust II. Other maps and unavailable models retain replay and event review.
 - Large Demos may require substantial processing time and memory.
 - Import records are not yet saved between sessions. Demos must be reimported after restarting the service.
 
@@ -111,23 +111,25 @@ As of **2026-10-23**:
 
 ### Model configuration
 
-Default model directory:
+The API loads each map independently using these defaults.
 
-```text
-models/win-baseline-v4-holdout-87-8-20260908
-```
+| Map | Default directory | Feature version |
+| --- | --- | --- |
+| Mirage | `models/replay/de_mirage` | `mirage-semantics-v4.2` |
+| Dust II | `models/replay/de_dust2` | `dust2-semantics-v4.2` |
 
-Use a complete model bundle that matches the program’s data version. Avoid mixing models and configuration from different versions.
+Only load trusted models. The service verifies map identity, versions, file hashes and test predictions. If one model fails, the other map can still provide predictions.
 
 To override the Python command or model directory, configure these values in Windows PowerShell before starting:
 
 ```powershell
 $env:WinInference__PythonExecutable = "python"
-$env:WinInference__ModelDirectory = "models/win-baseline-v4-holdout-87-8-20260908"
+$env:WinInference__ModelDirectory = "models/replay/de_mirage"
+$env:WinInference__Dust2ModelDirectory = "models/replay/de_dust2"
 npm run dev
 ```
 
-Once running, the [model status page](http://localhost:5088/api/win-model/status) returns status information. `ready` means the model is available; `unavailable` or `disabled` means predictions cannot currently be provided.
+Check [Mirage status](http://localhost:5088/api/win-model/status) or [Dust II status](http://localhost:5088/api/win-model/status?mapName=de_dust2). A healthy model reports `ready`. Restart the API and reimport the Demo after upgrading or repairing a bundle.
 
 ### Development checks
 

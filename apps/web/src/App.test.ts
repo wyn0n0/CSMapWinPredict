@@ -55,6 +55,66 @@ afterEach(() => {
 })
 
 describe('win prediction display', () => {
+  it('accepts raw and compressed Demo files in the native picker', async () => {
+    expect(await render()).toContain('accept=".dem,.dem.gz"')
+  })
+
+  it.each([
+    ['de_inferno', 'de_inferno', 'ready'], ['de_inferno', 'de_inferno', 'unavailable'],
+    ['de_nuke', 'Nuke', 'ready'], ['de_nuke', 'Nuke', 'unavailable'],
+  ])('keeps %s (%s) separate from %s Mirage predictions', async (mapName, label, status) => {
+    const metadata = { ...replay.timeline.value.metadata, mapName }
+    replay.timeline.value.metadata = metadata
+    replay.manifest.value!.metadata = metadata
+    replay.manifest.value!.winPrediction.status = status
+    replay.winReview.value = { schemaVersion: 2, rounds: [{
+      roundId: 's0-a1', segmentId: 0, roundNumber: 1, startTick: 0, liveTick: 576,
+      endTick: 3840, disposition: 'completed', winner: 'T', points,
+    }] }
+    replay.timeline.value.events.push({ tick: 672, timeSeconds: 10.5, type: 'kill', title: '事件 A' })
+    const html = await render()
+    expect(html).toContain(label + ' 暂无胜率模型')
+    expect(html).toContain('选择复盘回合')
+    expect(html).toContain('回合时间轴')
+    expect(html).toContain('回合回放位置')
+    expect(html).not.toContain('回合胜率走势')
+    expect(html).toContain('事件 A，开打后')
+    expect(html).not.toContain('class="win-curve"')
+    expect(html).not.toContain('class="probability-body"')
+    expect(html).not.toContain('test-model')
+    replay.reviewLoading.value = true
+    const pending = await render()
+    expect(pending).toContain('正在载入回合时间轴')
+    expect(pending).not.toContain('正在载入整回合曲线')
+  })
+
+  it('switches the card and review together and rejects mismatched model metadata', async () => {
+    const manifest = replay.manifest.value!
+    replay.winReview.value = { schemaVersion: 2, rounds: [{
+      roundId: 's0-a1', segmentId: 0, roundNumber: 1, startTick: 0, liveTick: 576,
+      endTick: 3840, disposition: 'completed', winner: 'T', points,
+    }] }
+    for (const [mapName, label] of [['de_mirage', 'Mirage'], ['de_dust2', 'Dust II'], ['de_mirage', 'Mirage']] as const) {
+      replay.timeline.value.metadata = manifest.metadata = { ...manifest.metadata, mapName }
+      manifest.winPrediction.semanticVersion = `${mapName.slice(3)}-semantics-v4.2`
+      manifest.winPrediction.status = 'ready'
+      const ready = await render()
+      expect(ready).toContain(label + ' · test-model')
+      expect(ready).toContain('T 方 40%，CT 方 60%')
+      expect(ready).toContain('class="win-curve"')
+      manifest.winPrediction.semanticVersion = mapName === 'de_dust2' ? 'mirage-semantics-v4.2' : 'dust2-semantics-v4.2'
+      const mismatch = await render()
+      expect(mismatch).toContain(label + ' 胜率模型版本不匹配')
+      expect(mismatch).not.toContain('class="probability-body"')
+      expect(mismatch).not.toContain('class="win-curve"')
+      manifest.winPrediction.status = 'unavailable'
+      const unavailable = await render()
+      expect(unavailable).toContain(label + ' 胜率模型当前不可用')
+      expect(unavailable).toContain('回合时间轴')
+      expect(unavailable).not.toContain('test-model')
+    }
+  })
+
   it('shows the whole-round curve beyond the active window without changing the current probability', async () => {
     replay.winReview.value = { schemaVersion: 1, rounds: [{
       roundId: 's0-a1', segmentId: 0, roundNumber: 1, startTick: 0, liveTick: 576,

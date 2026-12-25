@@ -6,6 +6,7 @@ obj/
 *.user
 *.suo
 *.dem
+*.dem.gz
 apps/api/data/imports/
 /data/imports/
 /datasets/

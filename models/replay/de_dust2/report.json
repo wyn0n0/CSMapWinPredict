@@ -1,0 +1,7 @@
+{
+  "selectedBaseline": {
+    "model": "logistic",
+    "calibration": "sigmoid",
+    "artifact": "baseline.joblib"
+  }
+}

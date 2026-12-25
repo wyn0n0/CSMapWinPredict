@@ -131,6 +131,19 @@ const teamStats = computed(() => {
   }
   return { t: summarize('T'), ct: summarize('CT') }
 })
+// A ready response from an older server can still belong to a different map.
+const predictionIssue = computed(() => {
+  const data = manifest.value
+  if (!data) return null
+  const name = data.metadata.mapName
+  const label = getMapConfig(name).label
+  if (name !== 'de_mirage' && name !== 'de_dust2') return `${label} 暂无胜率模型`
+  const model = data.winPrediction
+  if (model?.status !== 'ready') return `${label} 胜率模型当前不可用`
+  if (model.schemaVersion !== 4 || model.semanticVersion !== `${name.slice(3)}-semantics-v4.2`)
+    return `${label} 胜率模型版本不匹配`
+  return null
+})
 const predictionPoints = computed(() => activeWindow.value?.winPredictions
   ?? (manifest.value ? [] : sampleWinPredictions))
 // Event ticks identify attempts even when the legacy replay and model round numbers differ.
@@ -141,7 +154,7 @@ const predictionWindowReady = computed(() => !manifest.value || activeWindow.val
   currentTime.value, manifest.value.windowSeconds, manifest.value.windowCount,
 ))
 const currentWinPrediction = computed(() => {
-  if (importing.value || !predictionWindowReady.value) return null
+  if (importing.value || predictionIssue.value || !predictionWindowReady.value) return null
   const boundaryIndex = findTickIndex(roundBoundaries.value, currentTime.value * timeline.value.metadata.tickRate)
   return winPredictionAt(
     predictionPoints.value,
@@ -151,11 +164,11 @@ const currentWinPrediction = computed(() => {
   )
 })
 const winPredictionState = computed<'ready' | 'waiting' | 'unavailable'>(() => {
-  if (manifest.value && manifest.value.winPrediction?.status !== 'ready') return 'unavailable'
+  if (predictionIssue.value) return 'unavailable'
   return currentWinPrediction.value ? 'ready' : 'waiting'
 })
 const winPredictionStatusLabel = computed(() => {
-  if (winPredictionState.value === 'unavailable') return '模型当前不可用'
+  if (predictionIssue.value) return predictionIssue.value
   if (winPredictionState.value === 'ready') return '按采样更新'
   if (!predictionWindowReady.value) return '等待回放窗口'
   const phase = currentFrame.value?.round.phase ?? ''
@@ -165,14 +178,13 @@ const winPredictionStatusLabel = computed(() => {
 })
 const winPredictionSourceLabel = computed(() => {
   if (!manifest.value) return '示例曲线 · 非模型输出'
+  if (predictionIssue.value) return '可查看地图回放、回合和事件。'
   const metadata = manifest.value.winPrediction
-  if (!metadata) return '此 Demo 没有预测数据'
-  if (metadata.status !== 'ready') return metadata.error ?? '预测服务未返回模型结果'
   const model = metadata.selectedModel ?? metadata.semanticVersion
   const version = metadata.artifactSha256 ? ` · 版本 ${metadata.artifactSha256.slice(0, 12)}` : ''
   const sampling = metadata.samplingMode === 'regular-plus-events-v1'
     ? `${metadata.sampleIntervalSeconds}s 采样＋关键事件补点` : `${metadata.sampleIntervalSeconds}s 采样`
-  return `${model} · ${sampling}${version}`
+  return `${getMapConfig(manifest.value.metadata.mapName).label} · ${model} · ${sampling}${version}`
 })
 
 </script>
@@ -185,8 +197,8 @@ const winPredictionSourceLabel = computed(() => {
       <div class="header-actions">
         <button class="icon-button theme-button" :aria-pressed="theme === 'jade'" aria-label="切换青玉配色" title="切换雾蓝 / 青玉配色" @click="theme = theme === 'blue' ? 'jade' : 'blue'"><UiIcon name="palette" /></button>
         <button class="ghost-button" @click="loadSample"><UiIcon name="reset" /><span>载入示例</span></button>
-        <button class="import-button" :disabled="importing" @click="fileInput?.click()"><UiIcon name="upload" /><span>{{ importing ? importStageLabel : '导入 .DEM' }}</span></button>
-        <input ref="fileInput" class="file-input" type="file" accept=".dem" aria-label="选择 Demo 文件" tabindex="-1" :disabled="importing" @change="handleFile" />
+        <button class="import-button" title="导入 .dem 或 .dem.gz 录像" :disabled="importing" @click="fileInput?.click()"><UiIcon name="upload" /><span>{{ importing ? importStageLabel : '导入 .DEM' }}</span></button>
+        <input ref="fileInput" class="file-input" type="file" accept=".dem,.dem.gz" aria-label="选择 Demo 文件" tabindex="-1" :disabled="importing" @change="handleFile" />
       </div>
     </header>
 
@@ -245,7 +257,7 @@ const winPredictionSourceLabel = computed(() => {
         <EventFeed :events="timeline.events" :current-time="currentTime" @seek="seek" />
       </div>
 
-      <details class="diagnostics"><summary><UiIcon name="info" /><span>回放数据与诊断</span><small>Tick {{ currentFrame?.tick ?? 0 }} · {{ timeline.metadata.sampleRate }} Hz</small><span class="details-chevron">⌄</span></summary><div class="diagnostics-body"><div class="metric-grid"><div><small>DEMO TICK</small><strong>{{ currentFrame?.tick ?? 0 }}</strong></div><div><small>FRAME</small><strong>{{ globalFrameNumber }} / {{ totalFrameCount }}</strong></div><div><small>PLAYERS</small><strong>{{ currentFrame?.players.length ?? 0 }}</strong></div><div><small>SAMPLE</small><strong>{{ timeline.metadata.sampleRate }} Hz</strong></div></div><p>数据来源：DemoFile.Game.Cs 0.44.1。世界坐标保留在时间线中，渲染时转换为 overview 坐标。</p><p>{{ winPredictionSourceLabel }}</p></div></details>
+      <details class="diagnostics"><summary><UiIcon name="info" /><span>回放数据与诊断</span><small>Tick {{ currentFrame?.tick ?? 0 }} · {{ timeline.metadata.sampleRate }} Hz</small><span class="details-chevron">⌄</span></summary><div class="diagnostics-body"><div class="metric-grid"><div><small>DEMO TICK</small><strong>{{ currentFrame?.tick ?? 0 }}</strong></div><div><small>FRAME</small><strong>{{ globalFrameNumber }} / {{ totalFrameCount }}</strong></div><div><small>PLAYERS</small><strong>{{ currentFrame?.players.length ?? 0 }}</strong></div><div><small>SAMPLE</small><strong>{{ timeline.metadata.sampleRate }} Hz</strong></div></div><p>数据来源：DemoFile.Game.Cs。世界坐标保留在时间线中，渲染时转换为 overview 坐标。</p><p>{{ winPredictionSourceLabel }}</p></div></details>
       <footer class="page-footer"><span>DEMO / MAP <i>·</i> REPLAY LAB</span><p>胜率基于双方 Demo 状态，不代表选手当时掌握的信息。</p></footer>
     </main>
   </div>

@@ -23,6 +23,7 @@ watch(() => round.value?.roundId, () => { hoveredTime.value = null; selectedComp
 const comparison = computed(() => round.value?.comparisons?.find(item => item.id === selectedComparisonId.value) ?? null)
 const from = computed(() => (round.value?.liveTick ?? 0) / props.tickRate)
 const to = computed(() => (round.value?.endTick ?? 0) / props.tickRate)
+const roundTime = computed(() => Math.max(from.value, Math.min(to.value, props.currentTime)))
 const width = 640, left = 44, right = 620, top = 18, bottom = 138
 const x = (time: number) => left + Math.max(0, Math.min(1, (time - from.value) / Math.max(.001, to.value - from.value))) * (right - left)
 const y = (probability: number) => bottom - probability * (bottom - top)
@@ -53,8 +54,7 @@ const currentDot = computed(() => props.currentPrediction && round.value &&
 const outcome = computed(() => round.value && selectedTime.value >= to.value
   ? round.value.winner ? `回合已结束 · ${round.value.winner} 获胜` : '该回合未完整结算或已作废'
   : '')
-const emptyLabel = computed(() => props.modelUnavailable ? '模型当前不可用，回放与事件仍可查看'
-  : round.value?.disposition !== 'completed' ? '该回合未完整结算或已作废，没有模型曲线'
+const emptyLabel = computed(() => round.value?.disposition !== 'completed' ? '该回合未完整结算或已作废，没有模型曲线'
   : '本回合没有有效预测点')
 const timeLabel = (time: number) => `开打后 ${Math.max(0, time - from.value).toFixed(1)} 秒`
 function pointerTime(event: MouseEvent) {
@@ -68,7 +68,7 @@ function chooseRound(event: Event) {
 }
 function seekEvent(event: TimelineEvent) {
   hoveredTime.value = null
-  const group = round.value?.comparisons?.find(item => item.events.some(e =>
+  const group = props.modelUnavailable ? undefined : round.value?.comparisons?.find(item => item.events.some(e =>
     e.tick === event.tick && e.type === event.type && e.title === event.title))
   selectedComparisonId.value = group?.id ?? null
   if (round.value) emit('seek', eventReviewTime(group?.events[0] ?? event, round.value, props.tickRate))
@@ -86,10 +86,10 @@ function seekSlider(event: Event) {
 </script>
 
 <template>
-  <section class="win-review" aria-label="回合胜率复盘">
+  <section class="win-review" :aria-label="modelUnavailable ? '回合复盘' : '回合胜率复盘'">
     <section class="review-chart panel">
     <div class="review-heading">
-      <div class="title-with-icon"><UiIcon name="chart" /><h2>回合胜率走势</h2></div>
+      <div class="title-with-icon"><UiIcon name="chart" /><h2>{{ modelUnavailable ? '回合时间轴' : '回合胜率走势' }}</h2></div>
       <select v-if="review?.rounds.length" :value="round?.roundId ?? ''" aria-label="选择复盘回合" @change="chooseRound">
         <option disabled value="">选择回合</option>
         <option v-for="item in review.rounds" :key="item.roundId" :value="item.roundId">
@@ -98,9 +98,25 @@ function seekSlider(event: Event) {
       </select>
     </div>
     <p class="review-source">{{ sourceLabel }}</p>
-    <p v-if="loading" class="review-empty" role="status">正在载入整回合曲线…</p>
+    <p v-if="loading" class="review-empty" role="status">{{ modelUnavailable ? '正在载入回合时间轴…' : '正在载入整回合曲线…' }}</p>
     <div v-else-if="error" class="review-empty" role="status">{{ error }} <button @click="emit('retry')">重试</button></div>
-    <p v-else-if="!round" class="review-empty">{{ review ? '此处没有可复盘回合，请选择回合或继续播放。' : '暂无复盘曲线数据。' }}</p>
+    <p v-else-if="!round" class="review-empty">{{ review ? '此处没有可复盘回合，请选择回合或继续播放。' : '暂无回合复盘数据。' }}</p>
+    <div v-else-if="modelUnavailable" class="round-timeline">
+      <div class="review-legend">
+        <span><i class="kill-key" />击杀</span><span><i class="bomb-key" />C4 事件</span>
+        <span>本回合共 {{ roundEvents.length }} 个关键事件</span>
+      </div>
+      <div class="event-ticks" aria-hidden="true">
+        <i v-for="(event, index) in roundEvents" :key="index"
+          :class="event.type === 'kill' ? 'kill-key' : 'bomb-key'"
+          :style="{ left: `${100 * (event.tick - round.liveTick) / (round.endTick - round.liveTick)}%` }" />
+      </div>
+      <input class="review-slider" type="range" :min="from" :max="to" step="0.05" :value="roundTime"
+        aria-label="回合回放位置" :aria-valuetext="timeLabel(roundTime)" @input="seekSlider" />
+      <div class="review-readout"><strong>{{ currentTime < from ? '冻结期' : timeLabel(roundTime) }} / 共 {{ (to - from).toFixed(1) }} 秒</strong>
+        <span>{{ outcome || '拖动时间轴定位，也可以从下方选择事件回看。' }}</span>
+      </div>
+    </div>
     <template v-else>
       <div class="review-legend"><span><i class="t-key" />T 方胜率 · CT 为互补值</span><span>完整回合走势，含游标之后的内容</span></div>
       <svg :viewBox="`0 0 ${width} 188`" class="review-plot" role="img" aria-label="T 方回合胜率阶梯图；可点击定位，或使用下方回合进度滑块"
@@ -127,8 +143,8 @@ function seekSlider(event: Event) {
           <text :x="right" y="155" text-anchor="end">{{ (to - from).toFixed(1) }} 秒</text>
         </g>
       </svg>
-      <input class="review-slider" type="range" :min="from" :max="to" step="0.05" :value="Math.max(from, Math.min(to, currentTime))"
-        aria-label="回合回放位置" :aria-valuetext="timeLabel(currentTime)" @input="seekSlider" />
+      <input class="review-slider" type="range" :min="from" :max="to" step="0.05" :value="roundTime"
+        aria-label="回合回放位置" :aria-valuetext="timeLabel(roundTime)" @input="seekSlider" />
       <div class="review-readout">
         <strong>{{ hoveredTime === null ? '回放位置' : '查看位置' }} · {{ timeLabel(selectedTime) }}</strong>
         <span v-if="inspected">T {{ Math.round(inspected.tWin * 100) }}% / CT {{ 100 - Math.round(inspected.tWin * 100) }}% · 采样于 {{ formatTime(inspected.timeSeconds) }}（{{ inspected.timeSeconds.toFixed(3) }} 秒）</span>
@@ -141,16 +157,16 @@ function seekSlider(event: Event) {
     </section>
 
     <section class="comparison-panel panel" aria-label="关键事件分析">
-      <div class="review-heading"><div class="title-with-icon"><UiIcon name="radar" /><h2>事件前后对比</h2></div><span class="section-caption">关键时刻 · 局势变化</span></div>
+    <div class="review-heading"><div class="title-with-icon"><UiIcon name="radar" /><h2>{{ modelUnavailable ? '回合事件回看' : '事件前后对比' }}</h2></div><span v-if="!modelUnavailable" class="section-caption">关键时刻 · 局势变化</span></div>
       <template v-if="round && !loading && !error">
       <div v-if="roundEvents.length" class="review-events" aria-label="本回合关键事件，点击回看前 3 秒">
         <button v-for="(event, index) in roundEvents" :key="`${event.tick}-${index}`" :title="event.detail ?? undefined"
-          :aria-pressed="comparison?.events.some(item => item.tick === event.tick && item.type === event.type && item.title === event.title) ?? false"
+          :aria-pressed="modelUnavailable ? undefined : (comparison?.events.some(item => item.tick === event.tick && item.type === event.type && item.title === event.title) ?? false)"
           :aria-label="`${event.title}，${timeLabel(event.timeSeconds)}，回看前 3 秒`" @click="seekEvent(event)">
           <i :class="event.type === 'kill' ? 'kill-key' : 'bomb-key'" />{{ event.title }}<small>{{ timeLabel(event.timeSeconds) }}</small>
         </button>
       </div>
-      <div v-if="comparison" class="event-comparison" aria-label="事件前后胜率对比" aria-live="polite">
+      <div v-if="comparison && !modelUnavailable" class="event-comparison" aria-label="事件前后胜率对比" aria-live="polite">
         <strong>{{ comparison.events.length > 1 ? `这段交火／操作（${comparison.events.length} 个事件）` : comparison.events[0]?.title }} · 前后对比</strong>
         <p class="comparison-events">{{ comparison.events.map(event => `${timeLabel(event.timeSeconds)} ${event.title}`).join(' · ') }}</p>
         <template v-if="comparison.status === 'ready' && comparison.before && comparison.after && comparison.tDeltaPercentagePoints !== null">
@@ -168,12 +184,13 @@ function seekSlider(event: Event) {
           <button v-if="comparison.after && comparison.status !== 'round-ended'" @click="seekComparisonPoint(comparison.after)">查看事件后 · {{ timeLabel(comparison.after.timeSeconds) }}（tick {{ comparison.after.tick }}）</button>
         </div>
       </div>
-      <p v-else-if="round.comparisons?.length" class="review-note">点击关键事件查看前后变化；相邻间隔不超过 1 秒的事件合并为一段。</p>
+      <p v-else-if="modelUnavailable && roundEvents.length" class="review-note">点击事件可回看前 3 秒。当前没有胜率对比数据。</p>
+      <p v-else-if="!modelUnavailable && round.comparisons?.length" class="review-note">点击关键事件查看前后变化；相邻间隔不超过 1 秒的事件合并为一段。</p>
       <p v-else-if="roundEvents.length" class="review-note">当前数据没有事件前后对比；真实 Demo 请重新导入以生成补点。</p>
-      <div v-if="!comparison" class="comparison-placeholder"><UiIcon name="chart" /><strong>{{ roundEvents.length ? '从一次交火，读懂局势变化' : '本回合暂无关键事件' }}</strong><span>{{ roundEvents.length ? '选择上方事件回看前 3 秒，查看可用的前后采样。' : '继续播放，或选择其他回合查看。' }}</span></div>
-      <p class="review-note">胜率基于双方 Demo 状态，不代表选手当时掌握的信息。</p>
+      <div v-if="!comparison && (!modelUnavailable || !roundEvents.length)" class="comparison-placeholder"><UiIcon name="chart" /><strong>{{ roundEvents.length ? '从一次交火，读懂局势变化' : '本回合暂无关键事件' }}</strong><span>{{ roundEvents.length ? '选择上方事件回看前 3 秒，查看可用的前后采样。' : '继续播放，或选择其他回合查看。' }}</span></div>
+      <p v-if="!modelUnavailable" class="review-note">胜率基于双方 Demo 状态，不代表选手当时掌握的信息。</p>
     </template>
-    <p v-else class="review-empty">{{ loading ? '正在准备本回合事件…' : '选择可用回合后，在这里查看关键事件与前后变化。' }}</p>
+    <p v-else class="review-empty">{{ loading ? '正在准备本回合事件…' : '选择可用回合后，在这里查看关键事件。' }}</p>
     </section>
   </section>
 </template>
@@ -188,6 +205,10 @@ function seekSlider(event: Event) {
 .review-note { color: var(--muted); font-size: 10px; line-height: 1.8; overflow-wrap: anywhere; margin: 13px 0 0; }
 .review-legend { margin-top: 17px; font-size: 9px; color: var(--muted); gap: 8px; }
 .review-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.round-timeline .review-legend { justify-content: flex-start; font-size: 11px; }
+.round-timeline .review-legend span:last-child { margin-left: auto; }
+.event-ticks { position: relative; height: 10px; margin: 20px 8px 0; }
+.event-ticks i { position: absolute; transform: translateX(-50%); height: 9px; width: 4px; border-radius: 2px; }
 .t-key, .kill-key, .bomb-key { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--t-bright); flex: 0 0 auto; }
 .t-key { width: 13px; height: 3px; }.kill-key { background: var(--danger); }.bomb-key { background: var(--t-bright); }
 .review-plot { display: block; width: 100%; margin: 14px 0 4px; cursor: crosshair; overflow: visible; }

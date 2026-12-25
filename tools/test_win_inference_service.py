@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from tools.win_inference_service import (
+    MODEL_DEFAULTS,
     SCHEMA_VERSION,
     SEMANTIC_VERSION,
     ModelLoadError,
@@ -16,7 +17,7 @@ from tools.win_inference_service import (
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MODEL_DIR = ROOT / "models" / "win-baseline-v4-holdout-87-8-20260908"
+MODEL_DIR = MODEL_DEFAULTS["de_mirage"][1]
 
 
 def nested_sample(flattened):
@@ -46,6 +47,34 @@ class WinModelRuntimeTests(unittest.TestCase):
         self.assertEqual(info["selfTestFixtures"], len(self.fixtures))
         self.assertEqual(info["featureCount"], 98)
 
+    def test_dust2_predicts_only_its_own_samples_and_version(self):
+        version, directory = MODEL_DEFAULTS["de_dust2"]
+        runtime = WinModelRuntime(directory, "de_dust2")
+        fixtures = json.loads((directory / "inference-fixtures.json").read_text(encoding="utf-8"))
+        self.assertEqual(runtime.info["mapName"], "de_dust2")
+        self.assertEqual(runtime.info["semanticVersion"], "dust2-semantics-v4.2")
+        self.assertNotEqual(runtime.info["artifactSha256"], self.runtime.info["artifactSha256"])
+        request = {
+            "id": "dust", "op": "predict", "schemaVersion": SCHEMA_VERSION,
+            "semanticVersion": version, "samples": [nested_sample(f["features"]) for f in fixtures],
+        }
+        response, _ = process_request(runtime, request, 10)
+        for prediction, fixture in zip(response["result"]["predictions"], fixtures, strict=True):
+            self.assertAlmostEqual(prediction["tWin"], fixture["expectedTWin"], places=12)
+        response, _ = process_request(runtime, {**request, "semanticVersion": SEMANTIC_VERSION}, 10)
+        self.assertEqual(response["error"]["code"], "semantic_mismatch")
+        for wrong in (self.fixtures[0], {**fixtures[0], "mapName": "de_mirage"}):
+            response, _ = process_request(runtime, {**request, "samples": [fixtures[0], wrong]}, 10)
+            self.assertEqual(response["error"]["code"], "unsupported_map")
+
+    def test_rejects_swapped_model_directories(self):
+        with self.assertRaises(ModelLoadError):
+            WinModelRuntime(MODEL_DIR, "de_dust2")
+        with self.assertRaises(ModelLoadError):
+            WinModelRuntime(MODEL_DEFAULTS["de_dust2"][1])
+        with self.assertRaises(ModelLoadError):
+            WinModelRuntime(MODEL_DIR, "de_inferno")
+
     def test_fixture_batch_matches_training_predictions(self):
         actual = self.runtime.predict(self.fixtures, 10)
         for prediction, fixture in zip(actual, self.fixtures):
@@ -56,6 +85,17 @@ class WinModelRuntimeTests(unittest.TestCase):
         sample = nested_sample(self.fixtures[0]["features"])
         prediction = self.runtime.predict([sample], 1)[0]
         self.assertAlmostEqual(prediction["tWin"], self.fixtures[0]["expectedTWin"], places=12)
+
+    def test_rejects_foreign_maps_even_with_mirage_protocol_version(self):
+        for map_name in ("de_inferno", "de_dust2", "de_nuke"):
+            flat = {**self.fixtures[0]["features"], "mapName": map_name}
+            for sample in (flat, {"features": flat}, nested_sample(flat),
+                           {**self.fixtures[0], "mapName": map_name}):
+                response, _ = process_request(self.runtime, {
+                    "id": "other", "op": "predict", "schemaVersion": SCHEMA_VERSION,
+                    "semanticVersion": SEMANTIC_VERSION, "samples": [self.fixtures[0], sample],
+                }, 10)
+                self.assertEqual(response["error"]["code"], "unsupported_map")
 
     def test_rejects_missing_features_and_future_label(self):
         missing = nested_sample(self.fixtures[0]["features"])
